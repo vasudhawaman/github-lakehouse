@@ -1,0 +1,10 @@
+aws_region  = "us-east-1"
+bucket_name = "CHANGE-ME-gh-lakehouse-<your-initials>-<random>"
+alert_email = "you@example.com"
+
+# Phase 2 (after `python scripts/bootstrap_snowflake.py --step integration`):
+# snowflake_iam_user_arn = "arn:aws:iam::123456789012:user/abcd-s-xxxx"
+# snowflake_external_id  = "XXXXX_SFCRole=2_xxxxxxxx="
+
+# Optional, for LOAD_MODE=snowpipe:
+# snowflake_sqs_arn = "arn:aws:sqs:us-east-1:123456789012:sf-snowpipe-xxxx"

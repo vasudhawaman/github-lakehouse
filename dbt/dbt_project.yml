@@ -1,0 +1,20 @@
+name: gh_lakehouse
+version: "1.0.0"
+config-version: 2
+profile: gh_lakehouse
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+vars:
+  lookback_hours: 3   # re-process a small window on incremental runs to absorb late-arriving files
+
+models:
+  gh_lakehouse:
+    staging:
+      +schema: staging
+    marts:
+      +materialized: table
+      +schema: marts

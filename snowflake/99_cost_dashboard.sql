@@ -1,0 +1,12 @@
+-- Stretch goal: credits per day and per query tag (requires IMPORTED PRIVILEGES on SNOWFLAKE db)
+CREATE OR REPLACE VIEW GH_LAKEHOUSE.OPS.V_CREDITS_DAILY AS
+SELECT DATE_TRUNC('day', start_time) AS day, warehouse_name, SUM(credits_used) AS credits
+FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+GROUP BY 1, 2;
+
+CREATE OR REPLACE VIEW GH_LAKEHOUSE.OPS.V_QUERY_COST_BY_TAG AS
+SELECT query_tag, COUNT(*) AS queries, SUM(total_elapsed_time)/1000 AS elapsed_s,
+       SUM(bytes_scanned)/POWER(1024,3) AS gb_scanned
+FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+WHERE start_time > DATEADD(day, -30, CURRENT_TIMESTAMP())
+GROUP BY 1;

@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: stg_github_events
+    description: Flattened, typed, de-duplicated GitHub events.
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: event_type
+        tests: [not_null]
+      - name: created_at
+        tests: [not_null]

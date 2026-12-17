@@ -1,0 +1,48 @@
+name: Scheduled pipeline (serverless alternative to Airflow)
+
+# Runs extract -> load -> reconcile -> dbt build every hour on GitHub-hosted runners.
+# Enable the schedule with repo variable ENABLE_SCHEDULE=true. Manual runs always work.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      hours_back:
+        description: "Hours to (re)process"
+        default: "3"
+
+concurrency: pipeline
+
+jobs:
+  run:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.ENABLE_SCHEDULE == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+      S3_BUCKET: ${{ vars.S3_BUCKET }}
+      S3_RAW_PREFIX: raw
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+      SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      SNOWFLAKE_PRIVATE_KEY_PATH: ${{ github.workspace }}/secrets/rsa_key.p8
+      DBT_TARGET: ${{ secrets.SNOWFLAKE_PRIVATE_KEY != '' && 'keypair' || 'password' }}
+      LOAD_MODE: copy
+      GH_LAG_HOURS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - run: pip install -r requirements.txt "dbt-snowflake~=1.8.0"
+      - name: Write private key (if provided)
+        run: |
+          if [ -n "$SNOWFLAKE_PRIVATE_KEY" ]; then
+            mkdir -p secrets && printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > secrets/rsa_key.p8 && chmod 600 secrets/rsa_key.p8
+          fi
+      - name: Extract, load, reconcile
+        run: python scripts/run_pipeline.py --hours-back "${{ github.event.inputs.hours_back || '3' }}"
+      - name: dbt build
+        run: cd dbt && dbt build --profiles-dir .

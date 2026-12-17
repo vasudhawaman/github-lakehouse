@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: fct_events
+    description: One row per GitHub event (incremental merge on event_id).
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: event_type
+        tests:
+          - not_null
+          - accepted_values:
+              config: {severity: warn}
+              values:
+                - PushEvent
+                - CreateEvent
+                - DeleteEvent
+                - WatchEvent
+                - ForkEvent
+                - IssuesEvent
+                - IssueCommentEvent
+                - PullRequestEvent
+                - PullRequestReviewEvent
+                - PullRequestReviewCommentEvent
+                - ReleaseEvent
+                - PublicEvent
+                - MemberEvent
+                - GollumEvent
+                - CommitCommentEvent
+                - DiscussionEvent
+                - SponsorshipEvent
+      - name: created_at
+        tests: [not_null]
+      - name: repo_id
+        tests:
+          - relationships:
+              to: ref('dim_repo')
+              field: repo_id
+      - name: actor_id
+        tests:
+          - relationships:
+              to: ref('dim_actor')
+              field: actor_id
+
+  - name: dim_repo
+    columns:
+      - name: repo_id
+        tests: [unique, not_null]
+
+  - name: dim_actor
+    columns:
+      - name: actor_id
+        tests: [unique, not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+
+  - name: mart_daily_repo_activity
+    tests:
+      - unique:
+          column_name: "event_date || '-' || repo_id"
+  - name: mart_pr_activity_by_hour
+  - name: mart_bot_vs_human_daily

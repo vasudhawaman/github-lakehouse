@@ -1,0 +1,26 @@
+# secrets — NEVER commit real credentials
+.env
+secrets/*
+!secrets/.gitkeep
+*.p8
+*.pem
+terraform.tfvars
+dashboard/.streamlit/secrets.toml
+
+# python / tooling
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# terraform
+terraform/.terraform/
+terraform/*.tfstate*
+terraform/.terraform.lock.hcl.bak
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+logs/

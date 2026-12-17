@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: github
+    database: "{{ env_var('SNOWFLAKE_DATABASE', 'GH_LAKEHOUSE') }}"
+    schema: RAW
+    tables:
+      - name: github_events
+        identifier: GITHUB_EVENTS
+        description: Raw GH Archive events, one VARIANT per row.
+        loaded_at_field: loaded_at
+        freshness:
+          warn_after: {count: 6, period: hour}
+          error_after: {count: 24, period: hour}

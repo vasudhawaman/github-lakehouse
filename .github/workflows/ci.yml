@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -q
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: terraform}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+      # Real `terraform plan` needs AWS credentials; add them as repo secrets and a plan step if desired.
+
+  dbt-parse:
+    runs-on: ubuntu-latest
+    env:
+      SNOWFLAKE_ACCOUNT: dummy
+      SNOWFLAKE_USER: dummy
+      SNOWFLAKE_PASSWORD: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - run: pip install "dbt-snowflake~=1.8.0"
+      - run: cd dbt && dbt parse --profiles-dir .
+
+  # Optional: builds the models into a throwaway schema on real Snowflake.
+  # Enable with repo variable ENABLE_SNOWFLAKE_CI=true and the secrets below.
+  dbt-build:
+    if: ${{ vars.ENABLE_SNOWFLAKE_CI == 'true' && github.event_name == 'pull_request' }}
+    needs: dbt-parse
+    runs-on: ubuntu-latest
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+      DBT_SCHEMA: CI_PR_${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - run: pip install "dbt-snowflake~=1.8.0"
+      - name: Slim CI when prod state is available, full build otherwise
+        working-directory: dbt
+        run: |
+          if [ -d prod_state ]; then
+            dbt build --profiles-dir . --select "state:modified+" --defer --state prod_state
+          else
+            dbt build --profiles-dir .
+          fi
+      - name: Drop CI schemas
+        if: always()
+        working-directory: dbt
+        run: |
+          dbt run-operation --profiles-dir . drop_ci_schemas || true
